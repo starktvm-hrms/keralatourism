@@ -382,57 +382,42 @@
   const ICON = { // simple platform marks drawn in a 24x24 box
     facebook: '<path d="M13.5 21v-7h2.4l.4-3h-2.8V9.2c0-.9.3-1.5 1.5-1.5h1.4V5.1c-.3 0-1.1-.1-2.1-.1-2.1 0-3.6 1.3-3.6 3.7V11H8.3v3h2.4v7z" fill="currentColor"/>',
     instagram: '<rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.3" fill="currentColor"/>',
-    x: '<path d="M5 4h3.6l4 5.6L17.4 4H20l-6.2 7.1L20.5 20h-3.6l-4.3-6L7.3 20H4.7l6.6-7.6z" fill="currentColor"/>',
+    x: '<path d="M22 5.8c-.7.3-1.5.5-2.3.6.8-.5 1.5-1.3 1.8-2.2-.8.5-1.6.8-2.6 1-1.5-1.6-4.1-1.7-5.7-.2-1 1-1.5 2.4-1.2 3.8-3.3-.2-6.3-1.7-8.4-4.3-1.1 1.9-.5 4.3 1.3 5.5-.7 0-1.3-.2-1.9-.5 0 2 1.4 3.7 3.3 4.1-.6.2-1.2.2-1.9.1.5 1.7 2.1 2.8 3.8 2.9-1.7 1.3-3.8 1.9-6 1.7 1.9 1.2 4.1 1.8 6.3 1.8 7.6 0 11.9-6.4 11.7-12.2.8-.6 1.5-1.3 2-2.1z" fill="currentColor"/>',
     youtube: '<rect x="2.5" y="5.5" width="19" height="13" rx="4" fill="currentColor"/><path d="M10 9v6l5.5-3z" fill="var(--kt-icon-bg)"/>',
     linkedin: '<path d="M6.5 9.5h2.8V19H6.5zM7.9 5a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2zM11 9.5h2.7v1.3c.4-.7 1.3-1.5 2.8-1.5 3 0 3.5 2 3.5 4.5V19h-2.8v-4.6c0-1.1 0-2.5-1.5-2.5s-1.8 1.2-1.8 2.4V19H11z" fill="currentColor"/>',
     pinterest: '<path d="M12.3 3C7.4 3 5 6.5 5 9.4c0 1.8.7 3.3 2.1 3.9.2.1.4 0 .5-.2l.2-.8c.1-.2 0-.3-.1-.5-.4-.5-.7-1.1-.7-2 0-2.6 1.9-4.9 5-4.9 2.7 0 4.2 1.7 4.2 3.9 0 2.9-1.3 5.4-3.2 5.4-1.1 0-1.9-.9-1.6-2 .3-1.3.9-2.7.9-3.6 0-.8-.4-1.5-1.4-1.5-1.1 0-2 1.1-2 2.6 0 1 .3 1.6.3 1.6l-1.3 5.6c-.4 1.6-.1 3.6 0 3.8 0 .1.2.2.3 0 .1-.2 1.5-1.9 2-3.6l.8-3c.4.7 1.5 1.3 2.6 1.3 3.5 0 5.8-3.2 5.8-7.4C19.5 6 16.8 3 12.3 3z" fill="currentColor"/>',
   };
-  const svgIcon = (p) => { const w = el('span', { class: 'kt-q-icon' }); w.innerHTML = `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">${ICON[p] || ''}</svg>`; return w; };
+  const svgIcon = (p, cls = 'kt-q-icon') => { const w = el('span', { class: cls }); w.innerHTML = `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">${ICON[p] || ''}</svg>`; return w; };
+  const RECENT_PLATFORMS = ['facebook', 'instagram', 'x'], RECENT_MONTHS = 3;
   function renderRecent() {
     const box = $('#tab-recent'); box.replaceChildren();
     const acct = accounts('own')[0];
     if (!acct) return box.append(emptyState('Add Kerala Tourism’s usernames first.', 'Add your accounts'));
-    const plats = platformsOf(acct);
+    const plats = RECENT_PLATFORMS.filter((p) => platformsOf(acct).includes(p));
     const per = new Map(plats.map((p) => [p, series(acct.id, p, 'monthly', true)]));
     const allMonths = [...new Set(plats.flatMap((p) => [...per.get(p).keys()]))].sort();
     if (!allMonths.length) return box.append(emptyState(`No follower counts for ${acct.name} yet. Click “Refresh now” to fetch them.`));
-    // the three calendar months up to the latest month with any value
     const lastM = toDate(allMonths[allMonths.length - 1]);
-    const months = [2, 1, 0].map((i) => d3.utcFormat('%Y-%m')(d3.utcMonth.offset(lastM, -i))); // oldest .. newest
-    const label = `${d3.utcFormat('%b')(toDate(months[0]))} – ${d3.utcFormat('%b %Y')(toDate(months[2]))}`;
-    box.append(el('div', { class: 'kt-q-banner' }, el('div', {}, el('span', { class: 'kt-q-b1', text: 'Follower' }), el('span', { class: 'kt-q-b2', text: 'growth' })),
-      el('div', { class: 'kt-q-bsub' }, el('b', { text: acct.name }), ` · last 3 months · ${label}`)));
-    box.append(el('p', { class: 'kt-note', text: 'Each month shows the last recorded count in that month and its change from the previous month with a value. Newest month at the top.' }));
-    const grid = el('div', { class: 'kt-q-grid' }), skipped = [];
+    const months = d3.range(RECENT_MONTHS).map((i) => d3.utcFormat('%Y-%m')(d3.utcMonth.offset(lastM, -i))); // newest first
+    const wrap = el('div', { class: 'kt-q2' }), cols = el('div', { class: 'kt-q2-cols' });
     for (const p of plats) {
       const m = per.get(p), keys = [...m.keys()];
-      if (!months.some((k) => m.has(k))) { skipped.push(PNAME[p]); continue; }
-      const rows = [...months].reverse().map((k) => {
-        const v = m.get(k); let pct = null, net = null;
-        if (v != null) { const i = keys.indexOf(k); const pv = i > 0 ? m.get(keys[i - 1]) : null; if (pv) { net = v - pv; pct = (net / pv) * 100; } }
-        return { k, v, pct, net };
-      });
-      const col = el('div', { class: 'kt-q-col' });
-      const ladder = el('div', { class: 'kt-q-ladder' });
-      ladder.innerHTML = '<svg class="kt-q-arrow" viewBox="0 0 40 100" preserveAspectRatio="none" aria-hidden="true"><path d="M20 4 L34 26 H26 V100 H14 V26 H6 Z" fill="currentColor"/></svg>';
-      for (const r of rows) {
-        const dir = r.pct == null ? '' : r.pct > 0 ? '▲' : r.pct < 0 ? '▼' : '•';
-        ladder.append(el('div', { class: 'kt-q-row' },
-          el('div', { class: 'kt-q-chip' }, el('span', { class: 'kt-q-month', text: d3.utcFormat('%b %Y')(toDate(r.k)) }),
-            el('span', { class: 'kt-q-pct ' + cls(r.pct), text: r.pct == null ? (r.v == null ? 'no data' : '—') : `${dir} ${Math.abs(r.pct).toFixed(2)}%` })),
-          el('div', { class: 'kt-q-val', text: r.v == null ? '—' : fmtN(r.v) })));
+      const col = el('div', { class: 'kt-q2-col' });
+      col.innerHTML = '<div class="kt-q2-shaft"></div><svg class="kt-q2-head" viewBox="0 0 42 30" aria-hidden="true"><path d="M21 0 L42 30 H0 Z" fill="currentColor"/></svg>';
+      const rows = el('div', { class: 'kt-q2-rows' });
+      for (const k of months) {
+        const v = m.get(k); let pct = null;
+        if (v != null) { const i = keys.indexOf(k); const pv = i > 0 ? m.get(keys[i - 1]) : null; if (pv) pct = ((v - pv) / pv) * 100; }
+        rows.append(el('div', { class: 'kt-q2-row' },
+          el('div', { class: 'kt-q2-pill', text: v == null ? '—' : fmtN(v) }),
+          el('div', { class: 'kt-q2-chip' }, el('span', { class: 'kt-q2-month', text: d3.utcFormat('%b %Y')(toDate(k)) }),
+            el('span', { class: 'kt-q2-pct' }, pct == null ? '' : el('span', { class: 'kt-q2-tri ' + (pct < 0 ? 'down' : 'up') }), pct == null ? (v == null ? 'no data' : '') : Math.abs(pct).toFixed(2) + '%'))));
       }
-      col.append(ladder);
-      const have = rows.filter((r) => r.net != null);
-      const net = have.length ? d3.sum(have, (r) => r.net) : null;
-      // growth over the period is measured from the value before the earliest month that has one
-      const first = have[have.length - 1], base = first ? m.get(keys[keys.indexOf(first.k) - 1]) : null;
-      col.append(el('div', { class: 'kt-q-foot' }, svgIcon(p), el('span', { class: 'kt-q-pname', text: PNAME[p] }),
-        el('span', { class: 'kt-q-sum ' + cls(net), text: net == null ? '' : `${fmtSigned(net)} in 3 months${base ? ` (${fmtP((net / base) * 100)})` : ''}` })));
-      grid.append(col);
+      col.append(rows, svgIcon(p, 'kt-q2-icon'));
+      cols.append(col);
     }
-    box.append(grid);
-    if (skipped.length) box.append(el('p', { class: 'kt-hint', text: `No figures in this period for ${skipped.join(', ')}.` }));
+    wrap.append(cols, el('div', { class: 'kt-q2-banner' }, el('span', { class: 'b1', text: 'Follower' }), el('span', { class: 'b2', text: 'Growth' })));
+    box.append(wrap);
   }
 
   // ---------- tab: monthly data (one row per month, like the comparison sheet) ----------
