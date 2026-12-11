@@ -53,6 +53,6 @@ jobs:
             echo "::error::The server is not set up yet. Run deploy/vps-setup.sh on the VPS as root first (see deploy/README.md)."
             exit 1
           fi
-          rsync -az --delete -e "$SSH" server public "$USER_@$HOST:/opt/kt-dashboard/"
-          $SSH "$USER_@$HOST" 'sudo -n systemctl restart kt-dashboard && sleep 2 && systemctl is-active kt-dashboard'
+          rsync -az --delete -e "$SSH" server public package.json "$USER_@$HOST:/opt/kt-dashboard/"
+          $SSH "$USER_@$HOST" 'cd /opt/kt-dashboard && if command -v npm >/dev/null; then npm install --omit=dev --no-audit --no-fund --loglevel=error; fi && sudo -n systemctl restart kt-dashboard && sleep 2 && systemctl is-active kt-dashboard'
           echo "Deployed $(echo $GITHUB_SHA | cut -c1-8) to https://kt.starkpeople.in"

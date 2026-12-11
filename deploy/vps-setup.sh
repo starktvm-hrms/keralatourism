@@ -43,7 +43,7 @@ fi
 mkdir -p "$APP" "$DATA"
 if [ ! -f "$APP/server/server.js" ]; then
   echo "Downloading the app from GitHub..."
-  curl -fsSL "$REPO_TAR" | tar -xz -C "$APP" --strip-components=1 --wildcards '*/server' '*/public'
+  curl -fsSL "$REPO_TAR" | tar -xz -C "$APP" --strip-components=1 --wildcards '*/server' '*/public' '*/package.json'
 fi
 chown -R "$DEPLOY_USER:$DEPLOY_USER" "$APP" "$DATA"
 chmod 700 "$DATA"
@@ -64,6 +64,28 @@ fi
 chown root:root "$ENVF"; chmod 600 "$ENVF"
 PORT=$(grep -E '^PORT=' "$ENVF" | cut -d= -f2)
 
+# --- email report: the Gmail account it is sent from (an app password, not the normal password) ---
+if ! grep -q '^SMTP_USER=' "$ENVF"; then
+  read -rp "Gmail address to send the follower-growth email from (leave empty to skip): " SMTP_USER
+  if [ -n "$SMTP_USER" ]; then
+    read -rsp "Gmail app password (Google Account > Security > 2-Step Verification > App passwords): " SMTP_PASS; echo
+    umask 077
+    printf 'SMTP_HOST=smtp.gmail.com\nSMTP_PORT=465\nSMTP_USER=%s\nSMTP_PASS=%s\nMAIL_FROM="Kerala Tourism dashboard <%s>"\n' "$SMTP_USER" "$SMTP_PASS" "$SMTP_USER" >> "$ENVF"
+    unset SMTP_PASS
+  fi
+fi
+
+# --- the emailed card as a picture: Chromium through Playwright (optional; the email works without it) ---
+if [ -f "$APP/package.json" ]; then
+  if command -v npm >/dev/null; then
+    sudo -u "$DEPLOY_USER" -H bash -c "cd '$APP' && npm install --omit=dev --no-audit --no-fund --loglevel=error"
+    (cd "$APP" && npx --no playwright install-deps chromium) || echo "Chromium's system libraries could not be installed; the email will carry the figures but no picture."
+    sudo -u "$DEPLOY_USER" -H env PLAYWRIGHT_BROWSERS_PATH="$APP/.browsers" bash -c "cd '$APP' && npx --no playwright install chromium" || echo "Chromium could not be downloaded; the email will carry the figures but no picture."
+  else
+    echo "npm is not installed, so the card picture is skipped (install npm and re-run this script to add it)."
+  fi
+fi
+
 # --- port check ---
 if ss -ltnH "sport = :$PORT" | grep -q . && ! systemctl is-active --quiet kt-dashboard; then
   echo "Port $PORT is already used by another program. Re-run with PORT=<free port> after deleting $ENVF."; exit 1
@@ -79,6 +101,8 @@ Wants=network-online.target
 [Service]
 User=$DEPLOY_USER
 EnvironmentFile=$ENVF
+Environment=HOME=$DATA
+Environment=PLAYWRIGHT_BROWSERS_PATH=$APP/.browsers
 ExecStart=$NODE $APP/server/server.js
 Restart=always
 RestartSec=3

@@ -20,6 +20,8 @@ monthly and yearly charts fill in from the first fetch onwards.
 - `server/apify.js` — Apify actors used and how usernames are read
 - `server/store.js` — JSON files in `DATA_DIR`
 - `server/add-user.js` — add or remove a login from the command line
+- `server/card.js`, `server/mail.js` — the emailed "Last 3 months" card (PNG via Playwright when installed) and a dependency-free SMTP sender
+- `package.json` — Playwright, used only to draw the emailed card; the server runs without it
 - `server/history/*.json` — follower history from earlier records, loaded once per file (values flagged `h`)
 - `server/seed-accounts.json` — accounts added on first start (new usernames fill empty platforms once)
 - `public/` — the page (`index.html`, `app.js`, `app.css`, d3 v7.9.0 under its ISC licence)

@@ -190,3 +190,7 @@ button.kt-tile { cursor: pointer; }
 .kt-q2-banner { background: var(--kt-green); color: #fff; padding: 18px 28px 20px; }
 .kt-q2-banner .b1 { display: block; text-transform: uppercase; font-size: 26px; font-weight: 500; line-height: 1.1; }
 .kt-q2-banner .b2 { display: block; text-transform: uppercase; font-size: 38px; font-weight: 800; line-height: 1.1; }
+
+.kt-q2-actions { justify-content: flex-end; margin-bottom: var(--cds-gap-sm); }
+.kt-mail-status { color: var(--color-fg-muted); max-width: 60ch; text-align: right; }
+.kt-mail-status.bad { color: var(--color-bad); }

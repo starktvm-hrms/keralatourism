@@ -417,7 +417,9 @@
       cols.append(col);
     }
     wrap.append(cols, el('div', { class: 'kt-q2-banner' }, el('span', { class: 'b1', text: 'Follower' }), el('span', { class: 'b2', text: 'Growth' })));
-    box.append(wrap);
+    const status = el('span', { class: 'kt-small kt-mail-status' });
+    box.append(el('div', { class: 'kt-row kt-q2-actions' }, status, el('button', { class: 'kt-ghost', type: 'button', text: 'Email this card', onclick: (e) => emailNow(e.currentTarget) })), wrap);
+    renderEmailStatus(status);
   }
 
   // ---------- tab: monthly data (one row per month, like the comparison sheet) ----------
@@ -517,6 +519,10 @@
         el('thead', {}, el('tr', {}, ['Name', ...cols.map((p) => SHORT[p]), ''].map((t) => el('th', { text: t })))), tb)));
     }
     $('#schedule').value = state.data.settings.schedule;
+    const es = state.data.settings.email || { to: [], schedule: 'off' };
+    if (document.activeElement !== $('#email-to')) $('#email-to').value = es.to.join(', ');
+    $('#email-schedule').value = es.schedule;
+    renderEmailStatus($('#email-status'));
     const run = state.data.lastRun, lr = $('#last-run'); lr.replaceChildren();
     if (run) {
       const ok = run.results.filter((r) => !r.error).length, bad = run.results.filter((r) => r.error);
@@ -545,6 +551,25 @@
     if (!confirm(`Delete ${a.name} and all of its follower history?`)) return;
     try { state.data = await api('accounts/' + a.id, { method: 'DELETE', body: {} }); if (state.editing === a.id) resetForm(); render(); }
     catch (e) { formMsg(e.message, 'bad'); }
+  }
+
+  // ---------- emailing the card ----------
+  function renderEmailStatus(elm) {
+    const d = state.data, le = d.lastEmail; elm.hidden = false; elm.classList.remove('bad', 'ok');
+    if (d.mailing) { elm.textContent = 'Sending…'; return; }
+    if (!d.mailConfigured) { elm.textContent = 'Email is not set up on the server yet: run deploy/vps-setup.sh on the VPS and enter the Gmail address and app password.'; elm.classList.add('bad'); return; }
+    if (!le) { elm.textContent = 'No email sent yet.'; return; }
+    const when = `${fmtDay(new Date(le.at))} ${d3.timeFormat('%H:%M')(new Date(le.at))}`;
+    if (le.ok) { elm.textContent = `Last email sent ${when} to ${le.to.join(', ')} (${le.period})${le.warning ? ' — ' + le.warning : ''}.`; elm.classList.add(le.warning ? 'bad' : 'ok'); }
+    else { elm.textContent = `Last attempt ${when} failed: ${le.error}`; elm.classList.add('bad'); }
+  }
+  async function emailNow(btn) {
+    const old = btn.textContent; btn.disabled = true; btn.textContent = 'Sending…';
+    let err = null;
+    try { state.data = await api('email/send', { method: 'POST', body: {} }); }
+    catch (e) { err = e.message; try { state.data = await api('data'); } catch (x) {} }
+    btn.disabled = false; btn.textContent = old; render();
+    if (err) alert('The email could not be sent: ' + err);
   }
 
   // ---------- typing a follower count by hand ----------
@@ -651,6 +676,12 @@
       $('#manual-remove').hidden = !(s && s.m);
       if (s) $('#manual-form').elements.followers.value = IN.format(s.f);
     });
+    $('#email-save').addEventListener('click', async () => {
+      const st = $('#email-status');
+      try { state.data = await api('email-settings', { method: 'PUT', body: { to: $('#email-to').value, schedule: $('#email-schedule').value } }); render(); st.textContent = 'Saved. ' + st.textContent; }
+      catch (e) { st.hidden = false; st.className = 'kt-msg bad'; st.textContent = e.message; }
+    });
+    $('#email-send').addEventListener('click', (e) => emailNow(e.currentTarget));
     $('#form-cancel').addEventListener('click', () => { resetForm(); formMsg(''); });
     $('#acct-form').addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target;

@@ -138,6 +138,26 @@
         <p class="kt-hint">Each fetch costs about $0.002–0.003 per Instagram, YouTube or X account and about $0.012 per Facebook page from your Apify credit.</p>
         <div id="last-run"></div>
       </div>
+
+      <h2 class="kt-section-title">Email report</h2>
+      <div class="kt-card kt-stack">
+        <p class="kt-note">Sends the “Last 3 months” card (Facebook, Instagram, Twitter) as a picture, with the figures as text, from the Gmail address set up on the server.</p>
+        <label class="kt-field">Recipients (separate with commas)
+          <input id="email-to" placeholder="name@example.com, other@example.com">
+        </label>
+        <label class="kt-field">Send automatically
+          <select class="kt-select" id="email-schedule">
+            <option value="off">Off</option>
+            <option value="monthly">Monthly, on the 1st (8 am IST)</option>
+            <option value="weekly">Weekly, on Mondays (8 am IST)</option>
+          </select>
+        </label>
+        <div class="kt-form-actions">
+          <button class="kt-primary" id="email-save" type="button">Save</button>
+          <button class="kt-ghost" id="email-send" type="button">Send now</button>
+        </div>
+        <p class="kt-msg" id="email-status" hidden></p>
+      </div>
     </section>
 
     <dialog class="kt-dialog" id="manual">

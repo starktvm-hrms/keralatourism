@@ -8,6 +8,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const store = require('./store');
 const { PLATFORMS, SCRAPED, normalize, urlFor, scrapers } = require('./apify');
+const card = require('./card');
+const mail = require('./mail');
 
 const PORT = Number(process.env.PORT || 3107);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -241,10 +243,64 @@ function scheduleDue() {
   return Date.now() - Math.max(lastScheduled, last ? Date.parse(last.started) : 0) >= every - 30 * 60e3;
 }
 setInterval(() => {
-  if (running || !scheduleDue() || !store.read('accounts', []).length) return;
-  store.write('settings', { ...getSettings(), lastScheduled: new Date().toISOString() });
-  scrapeAll('schedule').catch((e) => console.error('[scrape] schedule', e));
+  if (running) return;
+  if (scheduleDue() && store.read('accounts', []).length) {
+    store.write('settings', { ...getSettings(), lastScheduled: new Date().toISOString() });
+    scrapeAll('schedule').catch((e) => console.error('[scrape] schedule', e));
+    return;
+  }
+  if (!mailing && emailDue()) sendReport('schedule').catch((e) => console.error('[email] schedule:', e.message));
 }, 30 * 60e3).unref();
+
+// ---------- emailing the "last 3 months" card ----------
+const emailSettings = () => ({ to: [], schedule: 'off', ...(getSettings().email || {}) });
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function parseRecipients(v) {
+  const list = (Array.isArray(v) ? v : String(v || '').split(/[,;\s]+/)).map((s) => s.trim().toLowerCase()).filter(Boolean);
+  for (const e of list) if (!EMAIL_RE.test(e)) throw new Error(`"${e}" is not an email address`);
+  if (list.length > 20) throw new Error('At most 20 recipients');
+  return [...new Set(list)];
+}
+let mailing = null;
+async function sendReport(trigger, toList) {
+  if (mailing) throw new Error('An email is already being sent');
+  mailing = (async () => {
+    const to = toList && toList.length ? toList : emailSettings().to;
+    if (!to.length) throw new Error('Add at least one recipient');
+    if (!mail.configured()) throw new Error('Email is not set up on the server yet (SMTP_USER and SMTP_PASS in /etc/kt-dashboard.env)');
+    const d = card.recentData(store.read('accounts', []), store.read('snapshots', []));
+    if (!d) throw new Error('No follower counts to report yet');
+    let png = null, warning = null;
+    try { png = await card.renderPng(d); } catch (e) { warning = 'The card picture could not be drawn: ' + e.message.split('\n')[0]; }
+    if (!png && !warning) warning = 'Chromium is not installed on the server, so the email has the figures but no picture';
+    if (warning) console.error('[email]', warning);
+    await mail.send({
+      to, subject: `${d.acct} follower growth · ${d.label}`, text: card.cardText(d), html: card.emailHtml(d, png ? 'card' : null),
+      inline: png ? [{ cid: 'card', name: 'follower-growth.png', type: 'image/png', data: png }] : [],
+    });
+    const rec = { at: new Date().toISOString(), ok: true, to, trigger, period: d.label, warning: warning || undefined };
+    store.write('lastEmail', rec);
+    console.log(`[email] sent (${trigger}) to ${to.join(', ')}`);
+    return rec;
+  })().catch((e) => {
+    store.write('lastEmail', { at: new Date().toISOString(), ok: false, error: e.message, trigger });
+    throw e;
+  }).finally(() => { mailing = null; });
+  return mailing;
+}
+// Monthly: the 1st of the month; weekly: Mondays. Both from 8 am India time, once per period.
+function emailDue() {
+  const es = emailSettings();
+  if (es.schedule === 'off' || !es.to.length) return false;
+  const now = Date.now(), ist = new Date(now + 5.5 * 36e5);
+  if (ist.getUTCHours() < 8) return false;
+  const last = store.read('lastEmail', null);
+  if (last && last.trigger === 'schedule') {
+    if (!last.ok && now - Date.parse(last.at) < 2 * 36e5) return false; // failed: try again in two hours
+    if (last.ok && (es.schedule === 'monthly' ? new Date(Date.parse(last.at) + 5.5 * 36e5).toISOString().slice(0, 7) === ist.toISOString().slice(0, 7) : now - Date.parse(last.at) < 6 * 864e5)) return false;
+  }
+  return es.schedule === 'monthly' ? ist.getUTCDate() === 1 : ist.getUTCDay() === 1;
+}
 
 // ---------- http ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
@@ -289,7 +345,10 @@ function dataPayload() {
   return {
     accounts: accounts.map((a) => ({ ...a, urls: Object.fromEntries(Object.entries(a.handles).map(([p, h]) => [p, urlFor[p](h)])) })),
     snapshots: store.read('snapshots', []).filter((s) => ids.has(s.a)),
-    settings: { schedule: getSettings().schedule, history: getSettings().history || [] },
+    settings: { schedule: getSettings().schedule, history: getSettings().history || [], email: emailSettings() },
+    lastEmail: store.read('lastEmail', null),
+    mailConfigured: mail.configured(),
+    mailing: !!mailing,
     lastRun: store.read('lastRun', null),
     running: !!running,
   };
@@ -373,6 +432,21 @@ async function handle(req, res) {
       if (i >= 0) snaps[i] = row; else snaps.push(row);
     }
     store.write('snapshots', snaps);
+    return send(res, 200, dataPayload());
+  }
+  if (p === '/api/email-settings' && req.method === 'PUT') {
+    const { to, schedule } = await readBody(req);
+    if (!['off', 'monthly', 'weekly'].includes(schedule)) return send(res, 400, { error: 'Schedule must be off, monthly or weekly' });
+    let list;
+    try { list = parseRecipients(to); } catch (e) { return send(res, 400, { error: e.message }); }
+    store.write('settings', { ...getSettings(), email: { to: list, schedule } });
+    return send(res, 200, dataPayload());
+  }
+  if (p === '/api/email/send' && req.method === 'POST') {
+    const { to } = await readBody(req);
+    let list = [];
+    try { list = to ? parseRecipients(to) : []; } catch (e) { return send(res, 400, { error: e.message }); }
+    try { await sendReport('manual:' + email, list); } catch (e) { return send(res, 500, { error: e.message, ...dataPayload() }); }
     return send(res, 200, dataPayload());
   }
   if (p === '/api/settings' && req.method === 'PUT') {

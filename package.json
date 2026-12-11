@@ -1,0 +1,9 @@
+{
+  "name": "kt-dashboard",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Kerala Tourism social dashboard. Playwright is only used to draw the emailed card as a picture; the server runs without it.",
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

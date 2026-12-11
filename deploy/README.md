@@ -32,6 +32,22 @@ sudo -u deploy env DATA_DIR=/var/lib/kt-dashboard node /opt/kt-dashboard/server/
 
 Remove one: add `--remove` to that command.
 
+## Email report (the "Last 3 months" card)
+
+The card is emailed from a Gmail account over SMTP. Recipients and the
+schedule (monthly on the 1st, weekly on Mondays, or off) are set in the
+dashboard's Accounts tab; "Send now" and "Email this card" send at once.
+
+Setup: run `vps-setup.sh` again; it asks for the Gmail address and an
+**app password** (Google Account → Security → 2-Step Verification → App
+passwords) and stores them in `/etc/kt-dashboard.env`. It also installs
+Chromium (through Playwright, under `/opt/kt-dashboard/.browsers`) to draw
+the card as a picture; without it the email still goes out with the
+figures as text.
+
+To change the Gmail details later, edit `SMTP_USER` / `SMTP_PASS` in
+`/etc/kt-dashboard.env` and `systemctl restart kt-dashboard`.
+
 ## Changing the Apify token
 
 Edit `APIFY_TOKEN=` in `/etc/kt-dashboard.env`, then `systemctl restart kt-dashboard`.
