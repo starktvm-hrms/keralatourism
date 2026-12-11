@@ -54,5 +54,7 @@ jobs:
             exit 1
           fi
           rsync -az --delete -e "$SSH" server public package.json "$USER_@$HOST:/opt/kt-dashboard/"
-          $SSH "$USER_@$HOST" 'cd /opt/kt-dashboard && if command -v npm >/dev/null; then npm install --omit=dev --no-audit --no-fund --loglevel=error; fi && sudo -n systemctl restart kt-dashboard && sleep 2 && systemctl is-active kt-dashboard'
+          # Playwright (for the emailed picture) is optional: a failed npm install is reported, not fatal
+          $SSH "$USER_@$HOST" 'cd /opt/kt-dashboard && echo "node $(node -v 2>/dev/null || echo missing), npm $(npm -v 2>/dev/null || echo missing)" && if command -v npm >/dev/null; then npm install --omit=dev --no-audit --no-fund --loglevel=error || echo "::warning::npm install failed on the VPS; the email will have no picture until deploy/vps-setup.sh is run"; else echo "::warning::npm is not installed on the VPS; the email will have no picture"; fi'
+          $SSH "$USER_@$HOST" 'sudo -n systemctl restart kt-dashboard && sleep 2 && systemctl is-active kt-dashboard'
           echo "Deployed $(echo $GITHUB_SHA | cut -c1-8) to https://kt.starkpeople.in"
