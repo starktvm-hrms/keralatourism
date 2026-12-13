@@ -145,6 +145,13 @@
         <label class="kt-field">Recipients (separate with commas)
           <input id="email-to" placeholder="name@example.com, other@example.com">
         </label>
+        <label class="kt-field">Subject
+          <input id="email-subject" maxlength="150" placeholder="Kerala Tourism follower growth · {period}">
+        </label>
+        <label class="kt-field">Message (shown above the picture)
+          <textarea id="email-body" rows="4" maxlength="2000" placeholder="Dear all,&#10;Please find Kerala Tourism's follower growth for {period} below."></textarea>
+        </label>
+        <p class="kt-hint">Write {period} to insert the months covered, e.g. “Oct – Dec 2026”.</p>
         <label class="kt-field">Send automatically
           <select class="kt-select" id="email-schedule">
             <option value="off">Off</option>

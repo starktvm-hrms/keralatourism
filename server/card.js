@@ -98,8 +98,8 @@ async function renderPng(d) {
 
 const pctText = (r) => (r.pct == null ? (r.v == null ? 'no data' : '') : `${r.pct < 0 ? '▼' : '▲'} ${Math.abs(r.pct).toFixed(2)}%`);
 
-function cardText(d) {
-  const lines = [`${d.acct} — follower growth, ${d.label}`, ''];
+function cardText(d, intro = '') {
+  const lines = [...(intro ? [intro, ''] : []), `${d.acct} — follower growth, ${d.label}`, ''];
   for (const c of d.cols) {
     lines.push(c.name);
     for (const r of c.rows) lines.push(`  ${r.label}: ${fmtN(r.v)} ${pctText(r)}`.trimEnd());
@@ -109,7 +109,7 @@ function cardText(d) {
   return lines.join('\n');
 }
 
-function emailHtml(d, cid) {
+function emailHtml(d, cid, intro = '') {
   const th = 'style="text-align:left;padding:6px 10px;border-bottom:2px solid #6aa84f;font-weight:600"';
   const td = 'style="padding:6px 10px;border-bottom:1px solid #e4e1da;white-space:nowrap"';
   const head = `<tr><th ${th}>Month</th>${d.cols.map((c) => `<th ${th}>${esc(c.name)}</th>`).join('')}</tr>`;
@@ -118,6 +118,7 @@ function emailHtml(d, cid) {
     return `<td ${td}>${fmtN(r.v)} <span style="color:${color};font-size:13px">${esc(pctText(r))}</span></td>`;
   }).join('')}</tr>`).join('');
   return `<div style="font-family:Arial,Helvetica,sans-serif;color:#222;max-width:1100px">
+${intro ? `<p style="font-size:15px;line-height:1.5;margin:0 0 16px;white-space:pre-wrap">${esc(intro)}</p>` : ''}
 <p style="font-size:16px;margin:0 0 12px"><b>${esc(d.acct)}</b> — follower growth, ${esc(d.label)}</p>
 ${cid ? `<img src="cid:${cid}" width="1100" alt="Follower growth card" style="display:block;width:100%;max-width:1100px;height:auto;border:0">` : ''}
 ${cid ? '' : `<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:16px;font-size:14px">${head}${rows}</table>`}

@@ -194,3 +194,4 @@ button.kt-tile { cursor: pointer; }
 .kt-q2-actions { justify-content: flex-end; margin-bottom: var(--cds-gap-sm); }
 .kt-mail-status { color: var(--color-fg-muted); max-width: 60ch; text-align: right; }
 .kt-mail-status.bad { color: var(--color-bad); }
+.kt-field textarea { font: inherit; font-size: var(--cds-font-size-body); color: var(--color-fg); background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); resize: vertical; }

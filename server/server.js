@@ -274,8 +274,10 @@ async function sendReport(trigger, toList) {
     try { png = await card.renderPng(d); } catch (e) { warning = 'The card picture could not be drawn: ' + e.message.split('\n')[0]; }
     if (!png && !warning) warning = 'Chromium is not installed on the server, so the email has the figures but no picture';
     if (warning) console.error('[email]', warning);
+    const es = emailSettings(), fill = (s) => s.replace(/\{period\}/gi, d.label).replace(/\{account\}/gi, d.acct);
+    const subject = fill(es.subject || `${d.acct} follower growth · {period}`), intro = fill(es.body || '');
     await mail.send({
-      to, subject: `${d.acct} follower growth · ${d.label}`, text: card.cardText(d), html: card.emailHtml(d, png ? 'card' : null),
+      to, subject, text: card.cardText(d, intro), html: card.emailHtml(d, png ? 'card' : null, intro),
       inline: png ? [{ cid: 'card', name: 'follower-growth.png', type: 'image/png', data: png }] : [],
     });
     const rec = { at: new Date().toISOString(), ok: true, to, trigger, period: d.label, warning: warning || undefined };
@@ -435,11 +437,12 @@ async function handle(req, res) {
     return send(res, 200, dataPayload());
   }
   if (p === '/api/email-settings' && req.method === 'PUT') {
-    const { to, schedule } = await readBody(req);
+    const { to, schedule, subject, body } = await readBody(req);
     if (!['off', 'monthly', 'weekly'].includes(schedule)) return send(res, 400, { error: 'Schedule must be off, monthly or weekly' });
     let list;
     try { list = parseRecipients(to); } catch (e) { return send(res, 400, { error: e.message }); }
-    store.write('settings', { ...getSettings(), email: { to: list, schedule } });
+    const subj = String(subject || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 150), text = String(body || '').replace(/\r\n?/g, '\n').trim().slice(0, 2000);
+    store.write('settings', { ...getSettings(), email: { to: list, schedule, subject: subj, body: text } });
     return send(res, 200, dataPayload());
   }
   if (p === '/api/email/send' && req.method === 'POST') {

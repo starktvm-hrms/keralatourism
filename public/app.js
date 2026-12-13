@@ -521,6 +521,7 @@
     $('#schedule').value = state.data.settings.schedule;
     const es = state.data.settings.email || { to: [], schedule: 'off' };
     if (document.activeElement !== $('#email-to')) $('#email-to').value = es.to.join(', ');
+    for (const [id, k] of [['#email-subject', 'subject'], ['#email-body', 'body']]) if (document.activeElement !== $(id)) $(id).value = es[k] || '';
     $('#email-schedule').value = es.schedule;
     renderEmailStatus($('#email-status'));
     const run = state.data.lastRun, lr = $('#last-run'); lr.replaceChildren();
@@ -678,7 +679,7 @@
     });
     $('#email-save').addEventListener('click', async () => {
       const st = $('#email-status');
-      try { state.data = await api('email-settings', { method: 'PUT', body: { to: $('#email-to').value, schedule: $('#email-schedule').value } }); render(); st.textContent = 'Saved. ' + st.textContent; }
+      try { state.data = await api('email-settings', { method: 'PUT', body: { to: $('#email-to').value, schedule: $('#email-schedule').value, subject: $('#email-subject').value, body: $('#email-body').value } }); render(); st.textContent = 'Saved. ' + st.textContent; }
       catch (e) { st.hidden = false; st.className = 'kt-msg bad'; st.textContent = e.message; }
     });
     $('#email-send').addEventListener('click', (e) => emailNow(e.currentTarget));
