@@ -82,7 +82,13 @@ const cardPage = (d) => `<!doctype html><html><head><meta charset="utf-8"><style
 async function renderPng(d) {
   let pw;
   try { pw = require('playwright'); } catch (e) { return null; }
-  const browser = await pw.chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
+  const args = ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'];
+  let browser;
+  try { browser = await pw.chromium.launch({ args }); } // Playwright's own Chromium
+  catch (e1) {
+    try { browser = await pw.chromium.launch({ channel: 'chrome', args }); } // Google Chrome installed on the server
+    catch (e2) { throw new Error(`Chromium: ${e1.message.split('\n')[0]} / Chrome: ${e2.message.split('\n')[0]}`); }
+  }
   try {
     const page = await browser.newPage({ viewport: { width: 1140, height: 800 }, deviceScaleFactor: 2 });
     await page.setContent(cardPage(d), { waitUntil: 'load' });

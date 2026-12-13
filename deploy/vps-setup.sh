@@ -80,7 +80,15 @@ fi
 if [ -f "$APP/package.json" ]; then
   if command -v npm >/dev/null; then
     sudo -u "$DEPLOY_USER" -H bash -c "cd '$APP' && npm install --omit=dev --no-audit --no-fund --loglevel=error"
-    (cd "$APP" && npx --no playwright install-deps chromium) || echo "Chromium's system libraries could not be installed; the email will carry the figures but no picture."
+    if ! (cd "$APP" && npx --no playwright install-deps chromium >/dev/null 2>&1); then
+      # Playwright does not know this Ubuntu release: Google Chrome's package brings the same libraries (and a usable browser)
+      if ! command -v google-chrome-stable >/dev/null; then
+        echo "Installing Google Chrome for the browser libraries..."
+        curl -fsSL -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb \
+          && apt-get install -y /tmp/chrome.deb && rm -f /tmp/chrome.deb \
+          || echo "Google Chrome could not be installed; the email will carry the figures but no picture."
+      fi
+    fi
     sudo -u "$DEPLOY_USER" -H env PLAYWRIGHT_BROWSERS_PATH="$APP/.browsers" bash -c "cd '$APP' && npx --no playwright install chromium" || echo "Chromium could not be downloaded; the email will carry the figures but no picture."
   else
     echo "npm is not installed, so the card picture is skipped (install npm and re-run this script to add it)."
@@ -180,6 +188,12 @@ if ! sudo -u "$DEPLOY_USER" test -s "$DATA/users.json"; then
 fi
 
 systemctl is-active --quiet kt-dashboard && echo "kt-dashboard is running."
+# can the card picture be drawn? (what the email will do)
+sudo -u "$DEPLOY_USER" -H env HOME="$DATA" PLAYWRIGHT_BROWSERS_PATH="$APP/.browsers" "$NODE" -e '
+const c=require(process.argv[1]+"/server/card.js");
+c.renderPng({acct:"Test",label:"",months:["2026-01"],cols:[{p:"facebook",name:"Facebook",rows:[{k:"2026-01",label:"Jan 2026",v:1,pct:0}]}]})
+ .then(b=>console.log(b?"Card picture: OK ("+b.length+" bytes)":"Card picture: Playwright is not installed, the email will have no picture"))
+ .catch(e=>console.log("Card picture: NOT working — "+e.message.split("\n")[0]))' "$APP"
 echo "Done: https://$DOMAIN"
 echo "Add another login or change a password later with:"
 echo "  sudo -u $DEPLOY_USER env DATA_DIR=$DATA $NODE $APP/server/add-user.js someone@example.com"
