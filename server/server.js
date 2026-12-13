@@ -290,7 +290,7 @@ async function sendReport(trigger, toList) {
   }).finally(() => { mailing = null; });
   return mailing;
 }
-// Monthly: the 1st of the month; weekly: Mondays. Both from 8 am India time, once per period.
+// Monthly: the chosen day of the month (1–28); weekly: Mondays. Both from 8 am India time, once per period.
 function emailDue() {
   const es = emailSettings();
   if (es.schedule === 'off' || !es.to.length) return false;
@@ -301,7 +301,7 @@ function emailDue() {
     if (!last.ok && now - Date.parse(last.at) < 2 * 36e5) return false; // failed: try again in two hours
     if (last.ok && (es.schedule === 'monthly' ? new Date(Date.parse(last.at) + 5.5 * 36e5).toISOString().slice(0, 7) === ist.toISOString().slice(0, 7) : now - Date.parse(last.at) < 6 * 864e5)) return false;
   }
-  return es.schedule === 'monthly' ? ist.getUTCDate() === 1 : ist.getUTCDay() === 1;
+  return es.schedule === 'monthly' ? ist.getUTCDate() === (es.day || 1) : ist.getUTCDay() === 1;
 }
 
 // ---------- http ----------
@@ -437,12 +437,14 @@ async function handle(req, res) {
     return send(res, 200, dataPayload());
   }
   if (p === '/api/email-settings' && req.method === 'PUT') {
-    const { to, schedule, subject, body } = await readBody(req);
+    const { to, schedule, day, subject, body } = await readBody(req);
     if (!['off', 'monthly', 'weekly'].includes(schedule)) return send(res, 400, { error: 'Schedule must be off, monthly or weekly' });
+    const dom = Number(day || 1);
+    if (!Number.isInteger(dom) || dom < 1 || dom > 28) return send(res, 400, { error: 'Day of month must be between 1 and 28' });
     let list;
     try { list = parseRecipients(to); } catch (e) { return send(res, 400, { error: e.message }); }
     const subj = String(subject || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 150), text = String(body || '').replace(/\r\n?/g, '\n').trim().slice(0, 2000);
-    store.write('settings', { ...getSettings(), email: { to: list, schedule, subject: subj, body: text } });
+    store.write('settings', { ...getSettings(), email: { to: list, schedule, day: dom, subject: subj, body: text } });
     return send(res, 200, dataPayload());
   }
   if (p === '/api/email/send' && req.method === 'POST') {
