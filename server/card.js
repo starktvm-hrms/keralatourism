@@ -120,7 +120,7 @@ function emailHtml(d, cid) {
   return `<div style="font-family:Arial,Helvetica,sans-serif;color:#222;max-width:1100px">
 <p style="font-size:16px;margin:0 0 12px"><b>${esc(d.acct)}</b> — follower growth, ${esc(d.label)}</p>
 ${cid ? `<img src="cid:${cid}" width="1100" alt="Follower growth card" style="display:block;width:100%;max-width:1100px;height:auto;border:0">` : ''}
-<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:16px;font-size:14px">${head}${rows}</table>
+${cid ? '' : `<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:16px;font-size:14px">${head}${rows}</table>`}
 <p style="color:#777;font-size:12px;margin-top:16px">Each month shows the last recorded count in that month and its change from the previous month.<br>Sent by the Kerala Tourism social dashboard · <a href="https://kt.starkpeople.in" style="color:#777">kt.starkpeople.in</a></p>
 </div>`;
 }
