@@ -47,7 +47,10 @@ jobs:
           P=${PORT:-22}
           mkdir -p ~/.ssh
           printf '%s\n' "$KEY" > ~/.ssh/vps && chmod 600 ~/.ssh/vps
-          ssh-keyscan -p "$P" -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          for i in 1 2 3 4 5 6; do
+            ssh-keyscan -T 20 -p "$P" -H "$HOST" >> ~/.ssh/known_hosts 2>/tmp/keyscan.err && break
+            echo "Could not reach the VPS on port $P (try $i): $(cat /tmp/keyscan.err)"; [ "$i" = 6 ] && exit 1; sleep 20
+          done
           SSH="ssh -i ~/.ssh/vps -p $P"
           if ! $SSH "$USER_@$HOST" 'test -f /etc/systemd/system/kt-dashboard.service'; then
             echo "::error::The server is not set up yet. Run deploy/vps-setup.sh on the VPS as root first (see deploy/README.md)."
