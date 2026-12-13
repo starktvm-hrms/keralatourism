@@ -72,7 +72,8 @@ async function send({ to, subject, text, html, inline }) {
   const message = buildMessage({ from, to, subject, text, html, inline });
   await smtp({
     host: process.env.SMTP_HOST || 'smtp.gmail.com', port: Number(process.env.SMTP_PORT || 465),
-    user, pass: process.env.SMTP_PASS, insecure: process.env.SMTP_TLS_INSECURE === '1', // insecure: local tests only
+    user, pass: process.env.SMTP_PASS.replace(/\s+/g, ''), // Google shows app passwords with spaces; they are not part of it
+    insecure: process.env.SMTP_TLS_INSECURE === '1', // local tests only
   }, { from, to, message });
 }
 

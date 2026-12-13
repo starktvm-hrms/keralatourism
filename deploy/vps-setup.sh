@@ -69,6 +69,7 @@ if ! grep -q '^SMTP_USER=' "$ENVF"; then
   read -rp "Gmail address to send the follower-growth email from (leave empty to skip): " SMTP_USER
   if [ -n "$SMTP_USER" ]; then
     read -rsp "Gmail app password (Google Account > Security > 2-Step Verification > App passwords): " SMTP_PASS; echo
+    SMTP_PASS=${SMTP_PASS// /}
     umask 077
     printf 'SMTP_HOST=smtp.gmail.com\nSMTP_PORT=465\nSMTP_USER=%s\nSMTP_PASS=%s\nMAIL_FROM="Kerala Tourism dashboard <%s>"\n' "$SMTP_USER" "$SMTP_PASS" "$SMTP_USER" >> "$ENVF"
     unset SMTP_PASS
